@@ -1,41 +1,6 @@
 # BADHON — Blood Donation Management System
 
-[![CI/CD](https://github.com/Fahim1150/Badhon/actions/workflows/ci-cd.yml/badge.svg?branch=development)](https://github.com/Fahim1150/Badhon/actions/workflows/ci-cd.yml)
-![Branch](https://img.shields.io/badge/branch-development-blue)
-![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)
-![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%208-47A248?logo=mongodb&logoColor=white)
-![JWT](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-
-**BADHON** (বাঁধন, "bond") is a full-stack blood donation management system that connects blood donors with people in urgent need of blood. It was developed as a **Web Design and Programming Lab-II** academic project.
-
----
-
-## Table of Contents
-
-1. [Project Overview](#1-project-overview)
-2. [Project Objectives](#2-project-objectives)
-3. [Key Features](#3-key-features)
-4. [User Roles and Functionalities](#4-user-roles-and-functionalities)
-5. [Technology Stack](#5-technology-stack)
-6. [Project Architecture](#6-project-architecture)
-7. [Folder Structure](#7-folder-structure)
-8. [Database Design and Collections](#8-database-design-and-collections)
-9. [API Endpoints](#9-api-endpoints)
-10. [Authentication and Authorization](#10-authentication-and-authorization)
-11. [Installation and Setup](#11-installation-and-setup)
-12. [Environment Variables](#12-environment-variables)
-13. [Running the Project Locally](#13-running-the-project-locally)
-14. [Testing](#14-testing)
-15. [Deployment Information](#15-deployment-information)
-16. [Future Improvements](#16-future-improvements)
-17. [Contributors](#17-contributors)
-18. [License](#18-license)
-
----
+**BADHON** (বাঁধন) is a full-stack blood donation management system that connects blood donors with people in urgent need of blood. It was developed as a **Web Design and Programming Lab-II** academic project.
 
 ## 1. Project Overview
 
@@ -433,4 +398,4 @@ _Course: Web Design and Programming Lab-II._
 
 ## 17. License
 
-No `LICENSE` file is currently included in this repository (`server/package.json` declares `ISC`). Add a `LICENSE` file to state the terms under which this project may be used.
+No `LICENSE` file is currently included in this repository. 
