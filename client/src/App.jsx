@@ -376,6 +376,8 @@ function Feedback({ type, children }) {
 
 function Home() {
   const [notice] = useState(() => sessionStorage.getItem("badhon_notice") || "");
+  const goToDonorProfile = () =>
+    navigate(localStorage.getItem("badhon_token") ? "/donor" : "/register");
 
   useEffect(() => {
     if (notice) {
@@ -411,7 +413,7 @@ function Home() {
               <div className="hero-actions">
                 <button className="btn btn-primary btn-large" onClick={() => navigate("/requests")}>Find Blood</button>
                 {/* <button className="btn btn-primary btn-large" onClick={() => navigate("/donors")}>Find Donors</button> */}
-                <button className="btn btn-outline btn-large" onClick={() => navigate("/register")}>Become a Donor</button>
+                <button className="btn btn-outline btn-large" onClick={goToDonorProfile}>Become a Donor</button>
               </div>
 
               <div className="hero-stats">
@@ -434,7 +436,7 @@ function Home() {
               <div className="blood-drop">♥</div>
               <h2>Someone needs blood.</h2>
               <p>Your donation could be the reason someone gets another chance at life.</p>
-              <button className="btn btn-primary btn-full" onClick={() => navigate("/register")}>Donate Blood</button>
+              <button className="btn btn-primary btn-full" onClick={goToDonorProfile}>Donate Blood</button>
             </div>
           </div>
         </section>
