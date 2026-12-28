@@ -1,0 +1,7 @@
+﻿{
+  "name": "Test User",
+  "email": {
+    "$ne": null
+  },
+  "password": "123456"
+}

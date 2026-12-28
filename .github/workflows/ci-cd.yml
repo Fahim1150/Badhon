@@ -1,0 +1,129 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - development
+  pull_request:
+    branches:
+      - development
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: Validate client
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Lint
+        working-directory: client
+        run: npm run lint
+
+      - name: Build client
+        working-directory: client
+        run: npm run build
+
+  server:
+    name: Validate server dependencies
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install production dependencies
+        working-directory: server
+        run: npm ci --omit=dev
+
+  api-tests:
+    name: Run server regression tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Run server regression tests
+        working-directory: server
+        run: npm test
+
+  docker:
+    name: Build Docker images
+    runs-on: ubuntu-latest
+    needs:
+      - client
+      - server
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build client image
+        run: docker build --tag web-lab-client:ci ./client
+
+      - name: Build server image
+        run: docker build --tag web-lab-server:ci ./server
+
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    needs:
+      - api-tests
+      - docker
+    if: github.event_name == 'push'
+
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/badhon
+            if [ "$(git branch --show-current)" != "development" ]; then
+              echo "Expected /opt/badhon to be on the development branch"
+              exit 1
+            fi
+            if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+              echo "Tracked VPS checkout changes must be preserved or committed before deployment"
+              exit 1
+            fi
+            git fetch origin development
+            if git merge-base --is-ancestor HEAD origin/development; then
+              git merge --ff-only origin/development
+            else
+              backup_ref="deployment-backup-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)"
+              git branch "$backup_ref" HEAD
+              git reset --hard origin/development
+            fi
+            docker compose --env-file .env.production up -d --build --remove-orphans
