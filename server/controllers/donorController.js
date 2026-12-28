@@ -1,6 +1,7 @@
 const Donor = require("../models/Donor");
 const User = require("../models/User");
 const Donation = require("../models/Donation");
+const { escapeRegex, isOptionalStringWithin } = require("../utils/query");
 
 const isCompleteDonorProfile = (donor) =>
     Donor.schema.path("bloodGroup").enumValues.includes(donor.bloodGroup) &&
@@ -50,7 +51,7 @@ const syncDonorEligibility = async (donor) => {
 };
 
 
-const donorResponse = (donor) => {
+const donorResponse = (donor, { canViewContact } = {}) => {
     const response = donor.toObject();
     const eligibility = getEligibility(response.lastDonationDate);
     response.eligible = eligibility.eligible;
@@ -59,6 +60,13 @@ const donorResponse = (donor) => {
         response.available === true &&
         isCompleteDonorProfile(response) &&
         eligibility.eligible;
+
+    if (canViewContact ?? response.available) {
+        return response;
+    }
+
+    delete response.phone;
+    delete response.email;
     return response;
 };
 
@@ -123,7 +131,7 @@ const createDonor = async (req, res) => {
             available: false,
         });
 
-        res.status(201).json(donorResponse(donor));
+        res.status(201).json(donorResponse(donor, { canViewContact: true }));
     } catch (error) {
         console.error("Create donor error:", error.message);
 
@@ -148,7 +156,9 @@ const getMyDonorProfile = async (req, res) => {
 
         await syncDonorEligibility(donor);
 
-        return res.status(200).json(donorResponse(donor));
+        return res.status(200).json(
+            donorResponse(donor, { canViewContact: true })
+        );
     } catch (error) {
         console.error("Get donor profile error:", error.message);
 
@@ -227,7 +237,9 @@ const updateMyDonorProfile = async (req, res) => {
         const donor = currentDonor;
 
 
-        return res.status(200).json(donorResponse(donor));
+        return res.status(200).json(
+            donorResponse(donor, { canViewContact: true })
+        );
     } catch (error) {
         console.error("Update donor profile error:", error.message);
 
@@ -241,11 +253,21 @@ const updateMyDonorProfile = async (req, res) => {
 
 const searchDonors = async (req, res) => {
     try {
-        const { bloodGroup, district, location, available } = req.query;
+        const { bloodGroup, district, location, available } =
+            req.safeQuery || req.query || {};
         const filter = {};
 
         const validBloodGroups =
             Donor.schema.path("bloodGroup").enumValues;
+
+        if (
+            !isOptionalStringWithin(bloodGroup, 10) ||
+            !isOptionalStringWithin(district, 100) ||
+            !isOptionalStringWithin(location, 100) ||
+            !isOptionalStringWithin(available, 5)
+        ) {
+            return res.status(400).json({ message: "Invalid query parameter" });
+        }
 
         if (bloodGroup && !validBloodGroups.includes(bloodGroup)) {
             return res.status(400).json({
@@ -260,13 +282,8 @@ const searchDonors = async (req, res) => {
         const area = (district || location || "").trim();
 
         if (area) {
-            const escapedArea = area.replace(
-                /[.*+?^${}()|[\]\\]/g,
-                "\\$&"
-            );
-
             filter.district = {
-                $regex: escapedArea,
+                $regex: escapeRegex(area),
                 $options: "i",
             };
         }
@@ -283,17 +300,7 @@ const searchDonors = async (req, res) => {
 
         const donors = await Donor.find(filter).sort({ createdAt: -1 });
 
-        let results = donors.map((donor) => {
-            const response = donorResponse(donor);
-
-            // Never expose contact details for unavailable donors.
-            if (!response.available) {
-                delete response.phone;
-                delete response.email;
-            }
-
-            return response;
-        });
+        let results = donors.map((donor) => donorResponse(donor));
 
         // Filter by effective availability, including cooldown eligibility.
         if (available !== undefined) {
@@ -315,12 +322,21 @@ const searchDonors = async (req, res) => {
 // READ ALL — with blood group, district and name search
 const getDonors = async (req, res) => {
     try {
-        const { bloodGroup, district, search } = req.query;
+        const { bloodGroup, district, search } =
+            req.safeQuery || req.query || {};
         const filter = {};
 
         // Validate blood group when supplied
         const validBloodGroups =
             Donor.schema.path("bloodGroup").enumValues;
+
+        if (
+            !isOptionalStringWithin(bloodGroup, 10) ||
+            !isOptionalStringWithin(district, 100) ||
+            !isOptionalStringWithin(search, 100)
+        ) {
+            return res.status(400).json({ message: "Invalid query parameter" });
+        }
 
         if (bloodGroup && !validBloodGroups.includes(bloodGroup)) {
             return res.status(400).json({
@@ -335,23 +351,15 @@ const getDonors = async (req, res) => {
         // Case-insensitive district filter
         if (district && district.trim()) {
             filter.district = {
-                $regex: district.trim().replace(
-                    /[.*+?^${}()|[\]\\]/g,
-                    "\\$&"
-                ),
+                $regex: escapeRegex(district.trim()),
                 $options: "i",
             };
         }
 
         // Optional name search
         if (search && search.trim()) {
-            const safeSearch = search.trim().replace(
-                /[.*+?^${}()|[\]\\]/g,
-                "\\$&"
-            );
-
             filter.name = {
-                $regex: safeSearch,
+                $regex: escapeRegex(search.trim()),
                 $options: "i",
             };
         }
@@ -360,17 +368,7 @@ const getDonors = async (req, res) => {
             createdAt: -1,
         });
 
-        const results = donors.map((donor) => {
-            const response = donorResponse(donor);
-
-            // Keep contact information private for unavailable donors
-            if (!response.available) {
-                delete response.phone;
-                delete response.email;
-            }
-
-            return response;
-        });
+        const results = donors.map((donor) => donorResponse(donor));
 
         return res.status(200).json(results);
     } catch (error) {
@@ -392,7 +390,16 @@ const getDonorById = async (req, res) => {
             return res.status(404).json({ message: "Donor not found" });
         }
 
-        res.status(200).json(donorResponse(donor));
+        const hasPrivilegedContactAccess =
+            req.user.role === "ADMIN" ||
+            String(donor.user) === String(req.user.userId);
+
+        res.status(200).json(
+            donorResponse(
+                donor,
+                hasPrivilegedContactAccess ? { canViewContact: true } : undefined
+            )
+        );
     } catch (error) {
         res.status(400).json({ message: "Invalid donor ID" });
     }
@@ -462,7 +469,9 @@ const updateDonor = async (req, res) => {
 
         await donor.save();
 
-        return res.status(200).json(donorResponse(donor));
+        return res.status(200).json(
+            donorResponse(donor, { canViewContact: true })
+        );
     } catch (error) {
         console.error("Update donor error:", error.message);
 

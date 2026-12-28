@@ -18,6 +18,7 @@ const sanitizeObject = (obj) => {
 const sanitizeInput = (req, res, next) => {
   sanitizeObject(req.body);
   sanitizeObject(req.params);
+  req.safeQuery = sanitizeObject(req.query);
 
   next();
 };
