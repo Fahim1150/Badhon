@@ -382,9 +382,6 @@ docker compose --env-file .env.production up -d --build
 docker compose --env-file .env.production ps
 ```
 
-> **Status notes:** The automated SSH deploy job in the workflow is currently **commented out**. The hosting provider is not specified in the repository, and the live status and URL of any previous deployment are not verified here, so none are listed. `.env.production.example` and `DEPLOYMENT.md` reference a sample domain/host that you should replace with your own.
-
-
 ## 16. Contributors
 
 | Name | GitHub | Role |
