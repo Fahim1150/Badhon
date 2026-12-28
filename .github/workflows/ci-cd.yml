@@ -110,5 +110,20 @@ jobs:
           script: |
             set -e
             cd /opt/badhon
-            git pull --ff-only origin development
+            if [ "$(git branch --show-current)" != "development" ]; then
+              echo "Expected /opt/badhon to be on the development branch"
+              exit 1
+            fi
+            if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+              echo "Tracked VPS checkout changes must be preserved or committed before deployment"
+              exit 1
+            fi
+            git fetch origin development
+            if git merge-base --is-ancestor HEAD origin/development; then
+              git merge --ff-only origin/development
+            else
+              backup_ref="deployment-backup-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)"
+              git branch "$backup_ref" HEAD
+              git reset --hard origin/development
+            fi
             docker compose --env-file .env.production up -d --build --remove-orphans

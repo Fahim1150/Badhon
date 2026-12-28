@@ -44,7 +44,7 @@ The GitHub Actions workflow deploys automatically after the API tests and Docker
 - `VPS_USER`: SSH user with permission to update `/opt/badhon` and run Docker Compose.
 - `VPS_SSH_KEY`: private SSH key for that user.
 
-The VPS must have the `development` branch checked out at `/opt/badhon`, Docker Compose installed, and a correctly configured `/opt/badhon/.env.production` with valid TLS certificate files before the first workflow deployment. The deploy step fast-forwards the checkout and runs `docker compose --env-file .env.production up -d --build --remove-orphans`; it does not take the existing stack down first.
+The VPS must have the `development` branch checked out at `/opt/badhon`, Docker Compose installed, and a correctly configured `/opt/badhon/.env.production` with valid TLS certificate files before the first workflow deployment. Deployment aborts if the tracked VPS worktree is dirty. It fast-forwards when possible; if local and remote branch histories diverge, it saves the current commit under a `deployment-backup-*` branch and aligns the checkout to `origin/development`. It then runs `docker compose --env-file .env.production up -d --build --remove-orphans` without taking the existing stack down first. The backup branch remains on the VPS for recovery.
 
 Test renewal with `sudo certbot renew --dry-run`. Install the included systemd timer so Certbot stops the client only when this certificate is due, renews it using the standalone challenge, and restarts the client even if renewal fails:
 
