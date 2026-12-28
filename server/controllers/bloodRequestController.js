@@ -1,6 +1,8 @@
 const BloodRequest = require("../models/BloodRequest");
 const Donor = require("../models/Donor");
 const User = require("../models/User");
+const { serializeBloodRequest } = require("../utils/privacy");
+const { escapeRegex, isOptionalStringWithin } = require("../utils/query");
 
 const validBloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const validUrgencies = ["Low", "Medium", "High", "Emergency"];
@@ -159,7 +161,7 @@ if (existingRequest) {
       .populate("requester", "name email")
       .populate("matchedDonor", "name phone bloodGroup district");
 
-    res.status(201).json(populated);
+    res.status(201).json(serializeBloodRequest(populated, req.user));
   } catch (error) {
     console.error("Create blood request error:", error.message);
     res.status(400).json({ message: error.message });
@@ -178,32 +180,59 @@ const getBloodRequests = async (req, res) => {
       district,
       search,
       myRequests,
-    } = req.query;
+    } = req.safeQuery || req.query || {};
+
+    if (
+      !isOptionalStringWithin(bloodGroup, 10) ||
+      !isOptionalStringWithin(status, 20) ||
+      !isOptionalStringWithin(urgency, 20) ||
+      !isOptionalStringWithin(district, 100) ||
+      !isOptionalStringWithin(search, 100) ||
+      !isOptionalStringWithin(myRequests, 5)
+    ) {
+      return res.status(400).json({ message: "Invalid query parameter" });
+    }
+
+    if (bloodGroup && !validBloodGroups.includes(bloodGroup)) {
+      return res.status(400).json({ message: "Invalid blood group filter" });
+    }
+
+    if (status && !validStatuses.includes(status)) {
+      return res.status(400).json({ message: "Invalid status filter" });
+    }
+
+    if (urgency && !validUrgencies.includes(urgency)) {
+      return res.status(400).json({ message: "Invalid urgency filter" });
+    }
+
+    if (myRequests !== undefined && !["true", "false"].includes(myRequests)) {
+      return res.status(400).json({ message: "myRequests must be true or false" });
+    }
 
     const filter = {};
 
-    if (bloodGroup && validBloodGroups.includes(bloodGroup)) {
+    if (bloodGroup) {
       filter.bloodGroup = bloodGroup;
     }
 
-    if (status && validStatuses.includes(status)) {
+    if (status) {
       filter.status = status;
     }
 
-    if (urgency && validUrgencies.includes(urgency)) {
+    if (urgency) {
       filter.urgency = urgency;
     }
 
-    if (district) {
-      filter.location = { $regex: String(district).trim(), $options: "i" };
+    if (district && district.trim()) {
+      filter.location = { $regex: escapeRegex(district.trim()), $options: "i" };
     }
 
-    if (search) {
-      const searchRegex = { $regex: String(search).trim(), $options: "i" };
+    if (search && search.trim()) {
+      const escapedSearch = escapeRegex(search.trim());
       filter.$or = [
-        { patientName: searchRegex },
-        { location: searchRegex },
-        { hospital: searchRegex },
+        { patientName: { $regex: escapedSearch, $options: "i" } },
+        { location: { $regex: escapedSearch, $options: "i" } },
+        { hospital: { $regex: escapedSearch, $options: "i" } },
       ];
     }
 
@@ -217,7 +246,9 @@ const getBloodRequests = async (req, res) => {
       .populate("responses.donor", "name phone bloodGroup district")
       .sort({ createdAt: -1 });
 
-    res.status(200).json(requests);
+    res.status(200).json(
+      requests.map((request) => serializeBloodRequest(request, req.user))
+    );
   } catch (error) {
     console.error("Get blood requests error:", error.message);
     res.status(500).json({ message: error.message });
@@ -235,7 +266,9 @@ const getMyBloodRequests = async (req, res) => {
       .populate("responses.donor", "name phone bloodGroup district")
       .sort({ createdAt: -1 });
 
-    res.status(200).json(requests);
+    res.status(200).json(
+      requests.map((request) => serializeBloodRequest(request, req.user))
+    );
   } catch (error) {
     console.error("Get my blood requests error:", error.message);
     res.status(500).json({ message: error.message });
@@ -256,7 +289,7 @@ const getBloodRequestById = async (req, res) => {
       return res.status(404).json({ message: "Blood request not found" });
     }
 
-    res.status(200).json(request);
+    res.status(200).json(serializeBloodRequest(request, req.user));
   } catch (error) {
     res.status(400).json({ message: "Invalid blood request ID" });
   }
@@ -402,7 +435,7 @@ const updateBloodRequest = async (req, res) => {
       .populate("matchedDonor", "name phone bloodGroup district")
       .populate("responses.donor", "name phone bloodGroup district");
 
-    res.status(200).json(populated);
+    res.status(200).json(serializeBloodRequest(populated, req.user));
   } catch (error) {
     console.error("Update blood request error:", error.message);
     res.status(400).json({ message: error.message });
@@ -450,7 +483,7 @@ const updateBloodRequestStatus = async (req, res) => {
       .populate("matchedDonor", "name phone bloodGroup district")
       .populate("responses.donor", "name phone bloodGroup district");
 
-    res.status(200).json(populated);
+    res.status(200).json(serializeBloodRequest(populated, req.user));
   } catch (error) {
     console.error("Update blood request status error:", error.message);
     res.status(400).json({ message: error.message });
@@ -565,7 +598,7 @@ request.responses.push(responseData);
 
     res.status(200).json({
       message: `You have ${status.toLowerCase()} this blood request`,
-      request: populated,
+      request: serializeBloodRequest(populated, req.user),
     });
   } catch (error) {
     console.error("Respond to blood request error:", error.message);

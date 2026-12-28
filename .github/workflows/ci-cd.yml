@@ -57,7 +57,7 @@ jobs:
         run: npm ci --omit=dev
 
   api-tests:
-    name: Run API tests
+    name: Run server regression tests
     runs-on: ubuntu-latest
 
     steps:
@@ -68,11 +68,13 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Newman
-        run: npm install --global newman
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
 
-      - name: Run API tests
-        run: newman run test/JSONPlaceholder_API_50_Request_Test_Suite.postman_collection.json
+      - name: Run server regression tests
+        working-directory: server
+        run: npm test
 
   docker:
     name: Build Docker images
