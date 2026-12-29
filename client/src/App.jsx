@@ -38,6 +38,7 @@ async function apiRequest(endpoint, options = {}) {
 }
 
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const validNamePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u;
 const donationMilestones = [
   { count: 1, label: "First donation" },
   { count: 5, label: "5 donations" },
@@ -537,6 +538,11 @@ function AuthPage({ mode }) {
 
     if (isRegister && !form.name.trim()) {
       setError("Please enter your name.");
+      return;
+    }
+
+    if (isRegister && !validNamePattern.test(form.name.trim())) {
+      setError("Name can contain letters, spaces, apostrophes, hyphens and periods only.");
       return;
     }
 

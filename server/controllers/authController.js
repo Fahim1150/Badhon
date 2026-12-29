@@ -21,6 +21,14 @@ const register = async (req, res) => {
       });
     }
 
+    const normalizedName = name.trim();
+    if (!/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(normalizedName)) {
+      return res.status(400).json({
+        message:
+          "Name can contain letters, spaces, apostrophes, hyphens and periods only",
+      });
+    }
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(email)) {
@@ -45,7 +53,7 @@ const register = async (req, res) => {
 
     // Create user
     const user = await User.create({
-      name,
+      name: normalizedName,
       email: email.toLowerCase(),
       password: hashedPassword,
       role: "USER",
